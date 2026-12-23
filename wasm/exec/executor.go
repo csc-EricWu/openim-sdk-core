@@ -64,6 +64,11 @@ func Exec(args ...interface{}) (output interface{}, err error) {
 	defer close(catchChannel)
 	pc, _, _, _ := runtime.Caller(1)
 	funcName := utils.CleanUpfuncName(runtime.FuncForPC(pc).Name())
+	timeout := TIMEOUT * time.Second
+	if funcName == "InitDB" {
+		// Web 端最多初始化两次，每次 60 秒，另留 10 秒重建 Worker 和恢复配置。
+		timeout = 130 * time.Second
+	}
 	data := CallbackData{}
 	thenFunc := js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		defer func() {
@@ -129,7 +134,7 @@ func Exec(args ...interface{}) (output interface{}, err error) {
 		} else {
 			panic("unknown javascript exception")
 		}
-	case <-time.After(TIMEOUT * time.Second):
+	case <-time.After(timeout):
 		panic(ErrTimoutFromJavaScript)
 	}
 	if data.ErrCode != 0 {
